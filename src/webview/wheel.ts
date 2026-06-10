@@ -120,7 +120,8 @@ export function buildWheel(
   );
 
   // --- selection halo (positioned/recoloured on select) ---
-  const halo = el("circle", { r: 30, fill: "#ff5a6a", filter: "url(#halo)", opacity: "0", class: "halo" });
+  // Fill comes from CSS (.halo { fill: var(--c-glow) }) so it follows the theme.
+  const halo = el("circle", { r: 30, filter: "url(#halo)", opacity: "0", class: "halo" });
   rotor.append(halo);
 
   // --- wedges ---
@@ -232,7 +233,6 @@ export function buildWheel(
     halo.setAttribute("cx", String(hx));
     halo.setAttribute("cy", String(hy));
     halo.setAttribute("r", "46");
-    halo.setAttribute("fill", key.mode === "minor" ? "#ff6a7a" : "#ffd06a");
     halo.setAttribute("opacity", "0.9");
   }
 

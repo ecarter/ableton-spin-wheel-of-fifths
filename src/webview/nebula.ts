@@ -25,6 +25,10 @@ uniform float u_time;
 // twists them around the centre so they streak with the wheel.
 uniform float u_warp;
 uniform float u_swirl;
+// Theme tint: push the whole field toward the active theme colour (matched to the
+// UI accent) by u_tintAmt. 0 = the untinted base palette.
+uniform vec3 u_tint;
+uniform float u_tintAmt;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -121,6 +125,12 @@ void main() {
   stars += 0.7 * starLayer(wfrag, 7.0, 0.965, vec2(-u_time * 1.3, u_time * 0.6), u_time);
   col += vec3(stars) * vec3(0.90, 0.92, 1.0) * (1.0 + 0.8 * abs(u_warp));
 
+  // Recolour toward the theme: keep bright structure bright (mix by luminance)
+  // so the nebula matches the accent instead of going flat. u_tintAmt 0 = base.
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  vec3 tinted = u_tint * (0.22 + lum * 1.25);
+  col = mix(col, tinted, u_tintAmt);
+
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -145,10 +155,12 @@ export interface Nebula {
   stop(): void;
   /** Drive the spin vortex: radial `w` (>0 in, <0 out) + swirl `s` (radians). */
   setWarp(w: number, s: number): void;
+  /** Tint the field toward theme colour `r,g,b` (0–1) by `amt` (0–1). */
+  setTint(r: number, g: number, b: number, amt: number): void;
 }
 
 /** A no-op nebula for when WebGL is unavailable (the dark CSS fill shows). */
-const NOOP_NEBULA: Nebula = { stop() {}, setWarp() {} };
+const NOOP_NEBULA: Nebula = { stop() {}, setWarp() {}, setTint() {} };
 
 /**
  * Start the animated nebula on `canvas`, sizing it to its client box (capped at
@@ -183,10 +195,17 @@ export function startNebula(canvas: HTMLCanvasElement): Nebula {
   const uTime = gl.getUniformLocation(prog, "u_time");
   const uWarp = gl.getUniformLocation(prog, "u_warp");
   const uSwirl = gl.getUniformLocation(prog, "u_swirl");
+  const uTint = gl.getUniformLocation(prog, "u_tint");
+  const uTintAmt = gl.getUniformLocation(prog, "u_tintAmt");
 
   // Spin vortex, driven from main.ts each spin frame (0/0 = at rest).
   let warp = 0;
   let swirl = 0;
+  // Theme tint, eased toward its target each frame for a smooth theme switch.
+  const tint = [0.6, 0.3, 0.9];
+  const tgtTint = [0.6, 0.3, 0.9];
+  let tintAmt = 0;
+  let tgtTintAmt = 0;
 
   function resize(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -212,10 +231,16 @@ export function startNebula(canvas: HTMLCanvasElement): Nebula {
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.enableVertexAttribArray(aPos);
     gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+    // Ease the tint toward its target (smooth theme transition).
+    for (let i = 0; i < 3; i++) tint[i]! += (tgtTint[i]! - tint[i]!) * 0.08;
+    tintAmt += (tgtTintAmt - tintAmt) * 0.08;
+
     gl.uniform2f(uRes, canvas.width, canvas.height);
     gl.uniform1f(uTime, (now - start) / 1000);
     gl.uniform1f(uWarp, warp);
     gl.uniform1f(uSwirl, swirl);
+    gl.uniform3f(uTint, tint[0]!, tint[1]!, tint[2]!);
+    gl.uniform1f(uTintAmt, tintAmt);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     raf = requestAnimationFrame(frame);
   }
@@ -235,6 +260,12 @@ export function startNebula(canvas: HTMLCanvasElement): Nebula {
     setWarp(w: number, s: number) {
       warp = w;
       swirl = s;
+    },
+    setTint(r: number, g: number, b: number, amt: number) {
+      tgtTint[0] = r;
+      tgtTint[1] = g;
+      tgtTint[2] = b;
+      tgtTintAmt = amt;
     },
   };
 }

@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Spin the Wheel of Fifths</title>
   <style>
-    /* ---- Theme system (5 themes; switcher in the header). Wheel wedges are a
-       fixed rainbow; themes tint the chrome: title, pill, selection accents. ---- */
+    /* ---- Theme system (5 cosmic themes; palette switcher in the top-right). The
+       wheel wedges stay a fixed rainbow (each key = a hue) and the wheel hardware
+       stays gold; everything else recolours — title, pill, buttons, cards,
+       selection glow, and the nebula background (tinted to the accent in the
+       shader, see nebula.ts). --c-a/--c-b = accent gradient · --c-glow = glow. ---- */
     :root,
-    [data-theme="midnight"] { --c-text:#e8e3f5; --c-dim:#8a82a8; --c-a:#7700ff; --c-b:#ff2b8e; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
-    [data-theme="twilight"] { --c-text:#e6ecff; --c-dim:#7e88ad; --c-a:#3a7bd5; --c-b:#b06ab3; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
-    [data-theme="noir"]     { --c-text:#ededed; --c-dim:#8c8c8c; --c-a:#9aa0a6; --c-b:#e0e0e0; --c-card:#ffffff0c; --c-cardline:#ffffff24; }
-    [data-theme="witchlight"] { --c-text:#e8fff4; --c-dim:#7fb8a0; --c-a:#1fd17a; --c-b:#9b5cff; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
-    [data-theme="scarlet"]  { --c-text:#ffeaea; --c-dim:#b08585; --c-a:#ff3b3b; --c-b:#ff9e2b; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+    [data-theme="vortex"]    { --c-text:#e8e3f5; --c-dim:#8a82a8; --c-a:#7700ff; --c-b:#ff2b8e; --c-glow:#ff4d9e; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+    [data-theme="pulsar"]    { --c-text:#e6ecff; --c-dim:#7e88ad; --c-a:#3a7bd5; --c-b:#b06ab3; --c-glow:#5b8def; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+    [data-theme="eclipse"]   { --c-text:#ededed; --c-dim:#8c8c8c; --c-a:#9aa0a6; --c-b:#e0e0e0; --c-glow:#cfd2d6; --c-card:#ffffff0c; --c-cardline:#ffffff24; }
+    [data-theme="aurora"]    { --c-text:#e8fff4; --c-dim:#7fb8a0; --c-a:#1fd17a; --c-b:#9b5cff; --c-glow:#36e29a; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+    [data-theme="supernova"] { --c-text:#ffeaea; --c-dim:#b08585; --c-a:#ff3b3b; --c-b:#ff9e2b; --c-glow:#ff5a4d; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
 
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.4 system-ui, -apple-system, "AbletonSans", sans-serif; color: var(--c-text); background: #06090c; }
@@ -24,11 +27,21 @@
 
     header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
     #title { font-size: 16px; font-weight: 700; background: linear-gradient(90deg, var(--c-a), var(--c-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    #themes { display: flex; gap: 7px; }
-    .swatch { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #ffffff30; cursor: pointer; padding: 0; }
-    .swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #ffffff33; }
+    .hright { display: flex; align-items: center; gap: 14px; }
     #keyPill { display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: #ffffff0d; border: 1px solid var(--c-cardline); font-weight: 600; }
-    #keyPill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-b); }
+    #keyPill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-glow); }
+
+    /* Theme switcher: a single dot (current theme colour) opening a popout list. */
+    #themeWrap { position: relative; }
+    #themeBtn { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ffffff45; padding: 0; cursor: pointer; background: linear-gradient(120deg, var(--c-a), var(--c-b)); box-shadow: 0 0 0 2px #00000033, 0 0 10px #0006; }
+    #themeBtn:hover { border-color: #fff; }
+    #themeMenu { position: absolute; top: calc(100% + 9px); right: 0; z-index: 20; display: flex; flex-direction: column; gap: 2px; min-width: 150px; padding: 6px; border-radius: 11px; background: #120c20; border: 1px solid var(--c-cardline); box-shadow: 0 10px 28px #000a; }
+    #themeMenu[hidden] { display: none; }
+    .theme-opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; border: none; background: transparent; color: var(--c-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+    .theme-opt:hover { background: #ffffff12; }
+    .theme-opt[aria-pressed="true"] { background: #ffffff1a; }
+    .theme-opt .swatch { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid #ffffff35; flex: none; }
+    .theme-opt[aria-pressed="true"] .swatch { border-color: #fff; box-shadow: 0 0 0 2px #ffffff30; }
 
     #wheelWrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
     .wheel { width: min(82vh, 100%); height: min(82vh, 100%); max-width: 500px; }
@@ -48,7 +61,7 @@
     .label-minor { font-size: 13px; }
     .label.is-tonic { fill: #ffffff; font-weight: 800; }
     .label.is-dim { opacity: .5; }
-    .halo { transition: opacity .25s ease, cx .25s ease, cy .25s ease; mix-blend-mode: screen; }
+    .halo { fill: var(--c-glow); transition: opacity .25s ease, cx .25s ease, cy .25s ease, fill .3s ease; mix-blend-mode: screen; }
     .peg { }
     .flapper { fill: #f2a93a; stroke: #ffefc2; stroke-width: 1.5; }
     .flapper-pivot { fill: #ffd479; stroke: #ffefc2; stroke-width: 1.5; }
@@ -66,7 +79,9 @@
     #strip { display: flex; align-items: center; justify-content: space-between; padding: 8px 24px 18px; gap: 12px; }
     .grp { display: flex; align-items: center; gap: 10px; }
     .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--c-cardline); background: #ffffff0d; color: var(--c-text); font: inherit; font-weight: 600; cursor: pointer; }
-    .btn.apply { border-color: transparent; color: #3a2600; font-weight: 700; background: linear-gradient(120deg, #ffe9a8, #f2a53a); }
+    /* No border (a transparent 1px border seams against the gradient on the
+       left/right edges); pad +1px to keep it the same size as the bordered btns. */
+    .btn.apply { border: 0; padding: 11px 17px; color: #fff; font-weight: 700; background: linear-gradient(120deg, var(--c-a), var(--c-b)); text-shadow: 0 1px 2px #0006; }
     /* Audition button lights up with the theme accent while playing. */
     #audition.playing { border-color: transparent; color: #fff; background: linear-gradient(120deg, var(--c-a), var(--c-b)); }
     /* Output destination picker. WKWebView's native <select> ignores padding, so
@@ -75,12 +90,12 @@
     .sel option { color: #111; }
     #cards { display: flex; gap: 12px; }
     .card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 74px; height: 72px; border-radius: 12px; background: var(--c-card); border: 1px solid var(--c-cardline); }
-    .card.locked { background: #ff2b8e16; border-color: #ff5a96; box-shadow: 0 0 14px #ff2b8e55; }
+    .card.locked { background: #ffffff10; border-color: var(--c-glow); box-shadow: 0 0 14px var(--c-glow); }
     /* Playhead-active chord: bright ring so the ear can track which card is sounding. */
     .card.playing { box-shadow: 0 0 0 2px #fff, 0 0 18px var(--c-b); }
     .card.playing .name { color: #fff; }
     .card .rn { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--c-dim); }
-    .card.locked .rn { color: #ffb0d0; }
+    .card.locked .rn { color: var(--c-glow); }
     .card .name { font-size: 19px; font-weight: 700; color: var(--c-text); }
     .card .dots { display: flex; gap: 3px; }
     .card .dots i { width: 4px; height: 4px; border-radius: 50%; background: #ffffff88; }
@@ -93,8 +108,13 @@
   <div id="app">
     <header>
       <div id="title">Spin the Wheel of Fifths</div>
-      <div id="themes"></div>
-      <div id="keyPill"><span class="dot"></span><span id="keyName">A minor</span></div>
+      <div class="hright">
+        <div id="keyPill"><span class="dot"></span><span id="keyName">A minor</span></div>
+        <div id="themeWrap">
+          <button id="themeBtn" title="Theme" aria-haspopup="true" aria-expanded="false"></button>
+          <div id="themeMenu" hidden></div>
+        </div>
+      </div>
     </header>
     <div id="wheelWrap"></div>
     <canvas id="roll"></canvas>

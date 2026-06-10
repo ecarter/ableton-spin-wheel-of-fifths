@@ -58,16 +58,23 @@ const randSeed = (): number => (Math.random() * 0x7fffffff) >>> 0;
 const seedForKey = (k: Key): number => ((k.pc << 1) | (k.mode === "minor" ? 1 : 0)) + 1;
 
 // --- Themes -----------------------------------------------------------------
+// Cosmic theme set (distinct from the Midnight Tools sibling's names). `color` is
+// the menu swatch; `tint`/`tintAmt` recolour the nebula background toward the
+// accent so it matches the rest of the UI.
 const THEMES = [
-  { id: "midnight", color: "#7700ff" },
-  { id: "twilight", color: "#3a7bd5" },
-  { id: "noir", color: "#9aa0a6" },
-  { id: "witchlight", color: "#1fd17a" },
-  { id: "scarlet", color: "#ff3b3b" },
+  { id: "vortex", color: "#7700ff", tint: [0.62, 0.2, 0.98], tintAmt: 0.45 },
+  { id: "pulsar", color: "#3a7bd5", tint: [0.25, 0.52, 0.92], tintAmt: 0.62 },
+  { id: "eclipse", color: "#9aa0a6", tint: [0.72, 0.74, 0.8], tintAmt: 0.8 },
+  { id: "aurora", color: "#1fd17a", tint: [0.16, 0.86, 0.52], tintAmt: 0.6 },
+  { id: "supernova", color: "#ff3b3b", tint: [1.0, 0.27, 0.22], tintAmt: 0.62 },
 ] as const;
 const THEME_KEY = "swof.theme";
+const DEFAULT_THEME = "vortex";
 
 function applyTheme(id: string): void {
+  // The #themeBtn dot recolours automatically — it's painted from --c-a/--c-b,
+  // which the [data-theme] switch updates. We only flag the active menu option
+  // and push the matching tint to the nebula so the background matches too.
   document.documentElement.setAttribute("data-theme", id);
   try {
     localStorage.setItem(THEME_KEY, id);
@@ -75,29 +82,69 @@ function applyTheme(id: string): void {
     // localStorage can throw in locked-down WKWebView contexts — theme just
     // won't persist; not worth surfacing.
   }
-  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((b) => {
-    b.setAttribute("aria-pressed", String(b.dataset.theme === id));
+  document.querySelectorAll<HTMLElement>(".theme-opt").forEach((o) => {
+    o.setAttribute("aria-pressed", String(o.dataset.theme === id));
   });
+  const theme = THEMES.find((t) => t.id === id);
+  if (theme) nebula.setTint(theme.tint[0], theme.tint[1], theme.tint[2], theme.tintAmt);
 }
 
 function buildThemeSwitcher(): void {
-  const host = document.getElementById("themes");
-  if (!host) return;
+  const btn = document.getElementById("themeBtn");
+  const menu = document.getElementById("themeMenu");
+  if (!btn || !menu) return;
+  const close = (): void => {
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+  };
+  const open = (): void => {
+    menu.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+  };
   for (const t of THEMES) {
-    const b = document.createElement("button");
-    b.className = "swatch";
-    b.dataset.theme = t.id;
-    b.style.background = t.color;
-    b.title = t.id;
-    b.addEventListener("click", () => applyTheme(t.id));
-    host.append(b);
+    const opt = document.createElement("button");
+    opt.className = "theme-opt";
+    opt.dataset.theme = t.id;
+    const sw = document.createElement("span");
+    sw.className = "swatch";
+    sw.style.background = t.color;
+    const label = document.createElement("span");
+    label.textContent = t.id.charAt(0).toUpperCase() + t.id.slice(1);
+    opt.append(sw, label);
+    opt.addEventListener("click", () => {
+      applyTheme(t.id);
+      close();
+    });
+    menu.append(opt);
   }
-  let saved = "midnight";
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (menu.hidden) open();
+    else close();
+  });
+  // Dismiss on an outside click, or on Escape (captured so it closes the menu
+  // before the dialog-level Escape handler would close the whole dialog).
+  document.addEventListener("click", (e) => {
+    if (!menu.hidden && e.target !== btn && !menu.contains(e.target as Node)) close();
+  });
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key === "Escape" && !menu.hidden) {
+        e.stopPropagation();
+        close();
+      }
+    },
+    true,
+  );
+  let saved = DEFAULT_THEME;
   try {
-    saved = localStorage.getItem(THEME_KEY) ?? "midnight";
+    saved = localStorage.getItem(THEME_KEY) ?? DEFAULT_THEME;
   } catch {
     /* default */
   }
+  // Guard against an unknown/renamed stored id so it can't silently skip the tint.
+  if (!THEMES.some((t) => t.id === saved)) saved = DEFAULT_THEME;
   applyTheme(saved);
 }
 
@@ -512,7 +559,7 @@ function apply(): void {
 
 // --- Wiring -----------------------------------------------------------------
 const canvas = document.getElementById("nebula") as HTMLCanvasElement | null;
-const nebula: Nebula = canvas ? startNebula(canvas) : { stop() {}, setWarp() {} };
+const nebula: Nebula = canvas ? startNebula(canvas) : { stop() {}, setWarp() {}, setTint() {} };
 const fxCanvas = document.getElementById("spinfx") as HTMLCanvasElement | null;
 const spinfx: SpinFx = fxCanvas ? startSpinFx(fxCanvas) : { burst() {}, stop() {} };
 

@@ -23,9 +23,12 @@ Release from them.
   SPIN hub. Click any wedge to select its key; the tonic and its in-key
   neighbourhood (IV / V / relative) light up while everything else dims, with
   the tonic emphasised by a bright outline, brightness lift, and a glow halo.
-  Five-theme switcher (Midnight / Twilight / Noir / Witchlight / Scarlet,
-  persisted) and an animated WebGL nebula background (drifting colour clouds +
-  a parallax, twinkling star field).
+  A five-theme switcher — a single accent dot in the top-right opening a popout
+  list of cosmic themes (Vortex / Pulsar / Eclipse / Aurora / Supernova,
+  persisted) — that recolours the whole UI: title, pill, buttons, cards,
+  selection glow, and the nebula background itself (tinted to the accent in the
+  shader so it matches). Animated WebGL nebula background (drifting colour clouds
+  + a parallax, twinkling star field).
 - Spin & generate (P3): the SPIN hub (or Space/Enter) eases the wheel to a
   seeded, minor-weighted landing, then auto-generates a mood-biased diatonic
   progression in that key — shown in a chord strip (roman numerals + chord

@@ -1,0 +1,37 @@
+{
+  "name": "ableton-spin-wheel-of-fifths",
+  "version": "0.1.0",
+  "description": "Spin the Wheel of Fifths — an interactive circle-of-fifths chord-progression generator for Ableton Live 12, built on the official Extensions SDK.",
+  "author": "E. T. Carter <hi@ecarter.me>",
+  "license": "MIT",
+  "repository": "github:ecarter/ableton-spin-wheel-of-fifths",
+  "private": true,
+  "type": "module",
+  "main": "dist/extension.js",
+  "engines": {
+    "node": ">=22.11.0"
+  },
+  "scripts": {
+    "build": "tsx build.ts --production",
+    "build:dev": "tsx build.ts",
+    "start": "npm run build:dev && extensions-cli run",
+    "preview": "tsx scripts/preview.ts",
+    "package": "npm run build && extensions-cli package",
+    "typecheck": "tsc --noEmit",
+    "typecheck:ci": "tsc -p tsconfig.ci.json --noEmit",
+    "test": "vitest run",
+    "changelog": "tsx scripts/release.ts --preview",
+    "release": "tsx scripts/release.ts"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "//optionalDependencies": "The Ableton SDK + CLI are a proprietary beta resolved from gitignored vendor/*.tgz. They're 'optional' so `npm install`/CI can succeed without them (pure tests need no SDK); building/packaging the .ablx does require them — see README 'Getting the SDK'.",
+  "optionalDependencies": {
+    "@ableton-extensions/sdk": "file:./vendor/ableton-extensions-sdk-1.0.0-beta.0.tgz",
+    "@ableton-extensions/cli": "file:./vendor/ableton-extensions-cli-1.0.0-beta.0.tgz"
+  }
+}

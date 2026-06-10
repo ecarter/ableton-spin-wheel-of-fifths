@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spin the Wheel of Fifths</title>
+  <style>
+    /* ---- Theme system (5 themes; switcher in the header). Wheel wedges are a
+       fixed rainbow; themes tint the chrome: title, pill, selection accents. ---- */
+    :root,
+    [data-theme="midnight"] { --c-text:#e8e3f5; --c-dim:#8a82a8; --c-a:#7700ff; --c-b:#ff2b8e; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+    [data-theme="twilight"] { --c-text:#e6ecff; --c-dim:#7e88ad; --c-a:#3a7bd5; --c-b:#b06ab3; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+    [data-theme="noir"]     { --c-text:#ededed; --c-dim:#8c8c8c; --c-a:#9aa0a6; --c-b:#e0e0e0; --c-card:#ffffff0c; --c-cardline:#ffffff24; }
+    [data-theme="witchlight"] { --c-text:#e8fff4; --c-dim:#7fb8a0; --c-a:#1fd17a; --c-b:#9b5cff; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+    [data-theme="scarlet"]  { --c-text:#ffeaea; --c-dim:#b08585; --c-a:#ff3b3b; --c-b:#ff9e2b; --c-card:#ffffff0a; --c-cardline:#ffffff1f; }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.4 system-ui, -apple-system, "AbletonSans", sans-serif; color: var(--c-text); background: #06090c; }
+
+    #nebula { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; background: #06090c; }
+    #app { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; }
+
+    header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
+    #title { font-size: 16px; font-weight: 700; background: linear-gradient(90deg, var(--c-a), var(--c-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    #themes { display: flex; gap: 7px; }
+    .swatch { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #ffffff30; cursor: pointer; padding: 0; }
+    .swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #ffffff33; }
+    #keyPill { display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: #ffffff0d; border: 1px solid var(--c-cardline); font-weight: 600; }
+    #keyPill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-b); }
+
+    #wheelWrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+    .wheel { width: min(82vh, 100%); height: min(82vh, 100%); max-width: 500px; }
+
+    #roll { display: block; width: auto; height: 56px; margin: 0 24px; border-radius: 8px; background: #ffffff08; border: 1px solid var(--c-cardline); }
+
+    /* wheel pieces */
+    .wedge { cursor: pointer; transition: opacity .25s ease, filter .25s ease; }
+    .wedge { opacity: 1; stroke: transparent; stroke-width: 0; transition: opacity .25s ease, filter .25s ease; }
+    /* The tonic must be unmistakable: bright white outline + a strong brightness
+       lift (minor wedges are dark, so opacity alone loses to a saturated neighbour)
+       + a glow. The relative major no longer out-reads the actual selected key. */
+    .wedge.is-tonic { opacity: 1; stroke: #ffffff; stroke-width: 2.6px; stroke-linejoin: round; filter: saturate(1.35) brightness(1.5) drop-shadow(0 0 7px rgba(255,255,255,.55)); }
+    .wedge.is-near { opacity: 1; }
+    .wedge.is-dim { opacity: .36; }
+    .label { fill: var(--c-text); font-weight: 700; font-size: 15px; opacity: 1; pointer-events: none; paint-order: stroke; stroke: #00000088; stroke-width: 2.5px; transition: opacity .25s ease, fill .25s ease; }
+    .label-minor { font-size: 13px; }
+    .label.is-tonic { fill: #ffffff; font-weight: 800; }
+    .label.is-dim { opacity: .5; }
+    .halo { transition: opacity .25s ease, cx .25s ease, cy .25s ease; mix-blend-mode: screen; }
+    .peg { }
+    .flapper { fill: #f2a93a; stroke: #ffefc2; stroke-width: 1.5; }
+    .flapper-pivot { fill: #ffd479; stroke: #ffefc2; stroke-width: 1.5; }
+    .chevron { fill: none; stroke: #ffe08c; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .hub { cursor: pointer; }
+    .hub-disc { fill: #f2992e; stroke: #ffefc2; stroke-width: 1.5; }
+    .hub-title { fill: #2a1c00; font-size: 34px; font-weight: 800; letter-spacing: 1px; }
+    .hub-sub { fill: #5a4a1a; font-size: 11px; font-weight: 600; }
+
+    /* chord strip */
+    #strip { display: flex; align-items: center; justify-content: space-between; padding: 8px 24px 18px; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--c-cardline); background: #ffffff0d; color: var(--c-text); font: inherit; font-weight: 600; cursor: pointer; }
+    .btn.apply { border-color: transparent; color: #3a2600; font-weight: 700; background: linear-gradient(120deg, #ffe9a8, #f2a53a); }
+    #cards { display: flex; gap: 12px; }
+    .card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 74px; height: 72px; border-radius: 12px; background: var(--c-card); border: 1px solid var(--c-cardline); }
+    .card.locked { background: #ff2b8e16; border-color: #ff5a96; box-shadow: 0 0 14px #ff2b8e55; }
+    .card .rn { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--c-dim); }
+    .card.locked .rn { color: #ffb0d0; }
+    .card .name { font-size: 19px; font-weight: 700; color: var(--c-text); }
+    .card .dots { display: flex; gap: 3px; }
+    .card .dots i { width: 4px; height: 4px; border-radius: 50%; background: #ffffff88; }
+    .card .lock { position: absolute; top: 7px; right: 7px; font-size: 10px; opacity: .8; }
+  </style>
+</head>
+<body>
+  <canvas id="nebula"></canvas>
+  <div id="app">
+    <header>
+      <div id="title">Spin the Wheel of Fifths</div>
+      <div id="themes"></div>
+      <div id="keyPill"><span class="dot"></span><span id="keyName">A minor</span></div>
+    </header>
+    <div id="wheelWrap"></div>
+    <canvas id="roll"></canvas>
+    <div id="strip">
+      <button class="btn" id="respin">↺ Re-spin</button>
+      <div id="cards"></div>
+      <button class="btn apply" id="apply">✓ Apply</button>
+    </div>
+  </div>
+
+  <script>
+    // The host injects the clip + song context here (see extension.ts).
+    window.__CTX__ = __CTX_JSON__;
+  </script>
+  <script>
+    /*__UI_BUNDLE__*/
+  </script>
+</body>
+</html>

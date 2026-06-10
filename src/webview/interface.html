@@ -58,11 +58,21 @@
 
     /* chord strip */
     #strip { display: flex; align-items: center; justify-content: space-between; padding: 8px 24px 18px; gap: 12px; }
+    .grp { display: flex; align-items: center; gap: 10px; }
     .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--c-cardline); background: #ffffff0d; color: var(--c-text); font: inherit; font-weight: 600; cursor: pointer; }
     .btn.apply { border-color: transparent; color: #3a2600; font-weight: 700; background: linear-gradient(120deg, #ffe9a8, #f2a53a); }
+    /* Audition button lights up with the theme accent while playing. */
+    #audition.playing { border-color: transparent; color: #fff; background: linear-gradient(120deg, var(--c-a), var(--c-b)); }
+    /* Output destination picker. WKWebView's native <select> ignores padding, so
+       appearance:none + a custom caret (data-URL chevron) keeps it on-theme. */
+    .sel { appearance: none; -webkit-appearance: none; padding: 10px 32px 10px 14px; border-radius: 10px; border: 1px solid var(--c-cardline); background-color: #ffffff0d; color: var(--c-text); font: inherit; font-weight: 600; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b3aacb' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
+    .sel option { color: #111; }
     #cards { display: flex; gap: 12px; }
     .card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 74px; height: 72px; border-radius: 12px; background: var(--c-card); border: 1px solid var(--c-cardline); }
     .card.locked { background: #ff2b8e16; border-color: #ff5a96; box-shadow: 0 0 14px #ff2b8e55; }
+    /* Playhead-active chord: bright ring so the ear can track which card is sounding. */
+    .card.playing { box-shadow: 0 0 0 2px #fff, 0 0 18px var(--c-b); }
+    .card.playing .name { color: #fff; }
     .card .rn { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--c-dim); }
     .card.locked .rn { color: #ffb0d0; }
     .card .name { font-size: 19px; font-weight: 700; color: var(--c-text); }
@@ -82,9 +92,19 @@
     <div id="wheelWrap"></div>
     <canvas id="roll"></canvas>
     <div id="strip">
-      <button class="btn" id="respin">↺ Re-spin</button>
+      <div class="grp">
+        <button class="btn" id="respin">↺ Re-spin</button>
+        <button class="btn" id="audition"><span id="audIcon">▶</span><span id="audLabel">Audition</span></button>
+      </div>
       <div id="cards"></div>
-      <button class="btn apply" id="apply">✓ Apply</button>
+      <div class="grp">
+        <select id="target" class="sel" title="Where to write the chords">
+          <option value="replace">Replace clip</option>
+          <option value="newClip">New clip</option>
+          <option value="newTrack">New track</option>
+        </select>
+        <button class="btn apply" id="apply">✓ Apply</button>
+      </div>
     </div>
   </div>
 

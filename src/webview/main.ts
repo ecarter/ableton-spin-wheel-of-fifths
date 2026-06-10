@@ -1,18 +1,22 @@
-// Webview UI for the Spin the Wheel of Fifths dialog (P3: spin + generate).
+// Webview UI for the Spin the Wheel of Fifths dialog (P4: + audition + apply).
 //
-// P2 built the static interactive wheel; P3 makes it spin and generate:
+// P2 built the static interactive wheel; P3 made it spin and generate; P4 adds
+// a WebAudio preview and the real write-to-Live path:
 //   - SPIN hub → seeded minor-weighted landing (spin.ts) → eased RAF rotation →
 //     on land, fifths.keyToScale → generator.ts → a dark diatonic progression →
 //     chord strip + canvas piano-roll preview.
 //   - Clicking a wedge selects that key and regenerates (stable per key).
 //   - Re-spin reshuffles the UNLOCKED chords to in-key alternatives; clicking a
 //     card toggles its lock.
+//   - Audition plays the staged chords through a small synth at the song tempo,
+//     driving a roll playhead + the active-chord card highlight.
+//   - Apply posts slotsToNotes(state.prog, state.scale) back to the host with the
+//     chosen output target (replace / new clip / new track) + a key-stamped name;
+//     the host (extension.ts applyResult) writes them. Note ≡ NoteDescription.
 //
-// Still to come: WebAudio audition + apply-to-Live (P4), full click-to-build
-// (P5). Apply still closes cleanly without writing notes (the generated Note[]
-// already lives in `state` — P4 sends it, since Note maps 1:1 to NoteDescription).
+// Still to come: full click-to-build (P5).
 import { BEATS_PER_BAR, type Note, type Scale } from "../rhythm.js";
-import { keyName, keyToScale, romanNumeral, type Key } from "../fifths.js";
+import { keyName, keyToScale, progressionLabel, romanNumeral, type Key } from "../fifths.js";
 import { startNebula } from "./nebula.js";
 import { buildWheel } from "./wheel.js";
 import { landedKey, landedAsKey } from "../spin.js";
@@ -152,6 +156,12 @@ function renderStrip(): void {
   );
 }
 
+/** Total length of the staged progression in beats (clip-sizing + roll scale). */
+function progLength(): number {
+  if (!state) return BARS * beatsPerBar;
+  return state.prog.slots.reduce((m, s) => Math.max(m, s.start + s.span), 0) || BARS * beatsPerBar;
+}
+
 function drawRoll(): void {
   const c = document.getElementById("roll") as HTMLCanvasElement | null;
   if (!c || !state) return;
@@ -168,7 +178,7 @@ function drawRoll(): void {
 
   const notes = slotsToNotes(state.prog, state.scale);
   if (notes.length === 0) return;
-  const totalBeats = state.prog.slots.reduce((m, s) => Math.max(m, s.start + s.span), 0) || BARS * beatsPerBar;
+  const totalBeats = progLength();
   const pitches = notes.map((n) => n.pitch);
   const lo = Math.min(...pitches) - 1;
   const hi = Math.max(...pitches) + 1;
@@ -182,10 +192,20 @@ function drawRoll(): void {
     g.fillStyle = `rgba(255,150,210,${0.45 + 0.5 * ((n.velocity ?? 96) / 127)})`;
     g.fillRect(x + 1, y - rowH / 2, ww, rowH);
   }
+
+  // Audition playhead: a bright vertical line swept by the audio clock.
+  if (playheadBeat != null && playheadBeat >= 0) {
+    const px = (playheadBeat / totalBeats) * w;
+    if (px <= w + 1) {
+      g.fillStyle = "rgba(255,255,255,.9)";
+      g.fillRect(px, 0, 1.5, h);
+    }
+  }
 }
 
 /** Select a key, generate its progression with `seed`, refresh all readouts. */
 function selectKey(key: Key, seed: number): void {
+  stopAudition(); // the staged chords are about to change out from under it
   const scale = keyToScale(key.pc, key.mode);
   const prog = generateChords({ scale, bars: BARS, beatsPerBar, mood: "dark", seed });
   state = { key, scale, prog };
@@ -200,6 +220,7 @@ const easeOutQuart = (t: number): number => 1 - Math.pow(1 - t, 4);
 
 function spin(): void {
   if (spinning) return;
+  stopAudition(); // don't leave a preview sounding while the wheel turns
   spinning = true;
   const seed = randSeed();
   const res = landedKey(seed, { minorBias: 0.78 });
@@ -221,6 +242,177 @@ function spin(): void {
   requestAnimationFrame(step);
 }
 
+// --- Audition (WebAudio synth preview + playhead) ---------------------------
+// Ported from the Midnight Tools sibling: a tiny detuned-triangle voice per note,
+// scheduled on the AudioContext clock at the song tempo, with a rAF loop mapping
+// the clock back to beats to drive the roll playhead + active-chord card.
+let audioCtx: AudioContext | null = null;
+let auditionVoices: { stop(at: number): void }[] = [];
+let auditionEndTimer: number | null = null;
+let auditioning = false;
+let auditionT0 = 0; // ac.currentTime at beat 0 (after the lead-in)
+let auditionSpb = 0.5; // seconds per beat
+let auditionRaf: number | null = null;
+let playheadBeat: number | null = null;
+const midiToFreq = (p: number): number => 440 * Math.pow(2, (p - 69) / 12);
+
+function setAuditionUI(on: boolean): void {
+  auditioning = on;
+  document.getElementById("audition")?.classList.toggle("playing", on);
+  const ic = document.getElementById("audIcon");
+  const label = document.getElementById("audLabel");
+  if (ic) ic.textContent = on ? "◼" : "▶";
+  if (label) label.textContent = on ? "Stop" : "Audition";
+}
+
+function stopAudition(): void {
+  if (auditionEndTimer !== null) {
+    clearTimeout(auditionEndTimer);
+    auditionEndTimer = null;
+  }
+  if (auditionRaf !== null) {
+    cancelAnimationFrame(auditionRaf);
+    auditionRaf = null;
+  }
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  for (const v of auditionVoices) v.stop(now);
+  auditionVoices = [];
+  setAuditionUI(false);
+  playheadBeat = null;
+  setPlayingChord(null);
+  drawRoll(); // clear the playhead
+}
+
+/** Drive the playhead + active-chord highlight from the audio clock. */
+function auditionTick(): void {
+  if (!auditioning || !audioCtx) return;
+  playheadBeat = (audioCtx.currentTime - auditionT0) / auditionSpb;
+  drawRoll();
+  setPlayingChord(playheadBeat);
+  auditionRaf = requestAnimationFrame(auditionTick);
+}
+
+/** Light up the chord card whose slot span the playhead is inside (null = none). */
+function setPlayingChord(beat: number | null): void {
+  let active = -1;
+  if (beat != null && state) {
+    active = state.prog.slots.findIndex(
+      (s) => beat >= s.start - 1e-6 && beat < s.start + s.span - 1e-6,
+    );
+  }
+  document.querySelectorAll<HTMLElement>("#cards .card").forEach((card, i) => {
+    card.classList.toggle("playing", i === active);
+  });
+}
+
+function makeVoice(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  vel: number,
+  start: number,
+  dur: number,
+): { stop(at: number): void } {
+  const g = ac.createGain();
+  const lp = ac.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 1900;
+  lp.Q.value = 0.6;
+  lp.connect(g);
+  g.connect(dest);
+  const oscs: OscillatorNode[] = [];
+  for (const detune of [-4, 4]) {
+    const o = ac.createOscillator();
+    o.type = "triangle";
+    o.frequency.value = freq;
+    o.detune.value = detune;
+    o.connect(lp);
+    oscs.push(o);
+  }
+  const peak = 0.5 + 0.5 * vel;
+  const atk = 0.012;
+  const rel = 0.18;
+  const susEnd = start + dur;
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(peak, start + atk);
+  g.gain.setValueAtTime(peak, Math.max(start + atk, susEnd - rel));
+  g.gain.linearRampToValueAtTime(0, susEnd);
+  for (const o of oscs) {
+    o.start(start);
+    o.stop(susEnd + 0.02);
+  }
+  return {
+    stop(at: number) {
+      const t = Math.max(at, ac.currentTime);
+      try {
+        g.gain.cancelScheduledValues(t);
+        g.gain.linearRampToValueAtTime(0, t + 0.05);
+        for (const o of oscs) o.stop(t + 0.06);
+      } catch {
+        /* already finished */
+      }
+    },
+  };
+}
+
+function toggleAudition(): void {
+  if (auditioning) return stopAudition();
+  if (spinning || !state) return;
+  const notes = slotsToNotes(state.prog, state.scale);
+  if (!notes.length) return;
+  const AC = window as unknown as {
+    AudioContext?: typeof AudioContext;
+    webkitAudioContext?: typeof AudioContext;
+  };
+  const Ctor = AC.AudioContext ?? AC.webkitAudioContext;
+  if (!Ctor) return;
+  if (!audioCtx) audioCtx = new Ctor();
+  const ac = audioCtx;
+  void ac.resume?.();
+  const spb = 60 / (ctx.tempo && ctx.tempo > 0 ? ctx.tempo : 120);
+  const t0 = ac.currentTime + 0.06;
+  const master = ac.createGain();
+  master.gain.value = 0.16;
+  master.connect(ac.destination);
+  let end = t0;
+  for (const n of notes) {
+    const start = t0 + n.startTime * spb;
+    const dur = Math.max(0.05, n.duration * spb);
+    end = Math.max(end, start + dur);
+    auditionVoices.push(makeVoice(ac, master, midiToFreq(n.pitch), (n.velocity ?? 100) / 127, start, dur));
+  }
+  auditionT0 = t0;
+  auditionSpb = spb;
+  setAuditionUI(true);
+  auditionRaf = requestAnimationFrame(auditionTick);
+  const ms = Math.max(0, (end - ac.currentTime + 0.4) * 1000);
+  auditionEndTimer = window.setTimeout(() => {
+    auditionEndTimer = null;
+    stopAudition();
+  }, ms);
+}
+
+// --- Apply ------------------------------------------------------------------
+function outputTarget(): "replace" | "newClip" | "newTrack" {
+  const v = (document.getElementById("target") as HTMLSelectElement | null)?.value;
+  return v === "newClip" || v === "newTrack" ? v : "replace";
+}
+
+/** Post the staged chords to the host, which writes them to the chosen target. */
+function apply(): void {
+  if (!state) return;
+  const notes = slotsToNotes(state.prog, state.scale);
+  if (!notes.length) return; // host also backstops empty notes
+  stopAudition();
+  stopNebula();
+  sendClose({
+    notes,
+    target: outputTarget(),
+    length: progLength(),
+    name: progressionLabel(state.key.pc, state.key.mode, state.prog.slots.map((s) => s.degree)),
+  });
+}
+
 // --- Wiring -----------------------------------------------------------------
 const canvas = document.getElementById("nebula") as HTMLCanvasElement | null;
 const stopNebula = canvas ? startNebula(canvas) : () => {};
@@ -240,20 +432,26 @@ selectKey(wheel.getSelected(), seedForKey(wheel.getSelected()));
 
 document.getElementById("respin")?.addEventListener("click", () => {
   if (!state || spinning) return;
+  stopAudition(); // the staged chords change underneath it
   state = { ...state, prog: reshuffleUnlocked(state.prog, randSeed()) };
   renderStrip();
   drawRoll();
 });
-document.getElementById("apply")?.addEventListener("click", () => {
-  stopNebula();
-  sendClose(null); // P4: send slotsToNotes(state.prog, state.scale) instead.
-});
+document.getElementById("audition")?.addEventListener("click", toggleAudition);
+document.getElementById("apply")?.addEventListener("click", apply);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    stopAudition();
     stopNebula();
     sendClose(null);
+    return;
   }
+  // Space/Enter spin the wheel (the dialog's primary gesture). Skip when a
+  // control that has its own Space/Enter semantics is focused, so the select
+  // and buttons still work by keyboard.
   if (e.key === " " || e.key === "Enter") {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === "SELECT" || tag === "BUTTON" || tag === "OPTION") return;
     e.preventDefault();
     spin();
   }

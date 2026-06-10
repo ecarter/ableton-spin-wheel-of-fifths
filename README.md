@@ -16,12 +16,14 @@ audition + Apply path. It's a sibling of
 [Midnight Tools](https://github.com/ecarter/ableton-midnight-tools) and shares
 its pure musical core.
 
-> **Status:** in development. The interactive wheel is built and runs in a
-> browser preview — wedges, radial labels, pegs/flapper, click-to-select with
-> in-key highlighting, the seeded spin animation, mood-biased generation, the
-> chord strip + piano-roll, per-chord locks, the 5-theme switcher, and the
-> animated nebula background are all in. Next up is the WebAudio audition and
-> the Apply-to-Live flow (writing the generated notes back into the clip).
+> **Status:** in development. The full spin → generate → audition → apply loop
+> is built and runs in a browser preview — wedges, radial labels, pegs/flapper,
+> click-to-select with in-key highlighting, the seeded spin animation,
+> mood-biased generation, the chord strip + piano-roll, per-chord locks, the
+> 5-theme switcher, and the animated nebula background, plus a WebAudio audition
+> (synth preview with a swept playhead and per-chord highlight) and the
+> Apply-to-Live path (Replace clip / New clip / New track, with a key-stamped
+> clip name). Remaining: an in-Live pass in Live 12 Beta and full click-to-build.
 
 ## Development
 

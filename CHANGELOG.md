@@ -31,6 +31,13 @@ Release from them.
   progression in that key — shown in a chord strip (roman numerals + chord
   names) and a live canvas piano-roll preview. Per-chord lock; *Re-spin*
   reshuffles only the unlocked chords to in-key alternatives.
+- Audition & apply (P4): an *Audition* button previews the staged chords through
+  a small detuned-triangle synth at the song tempo, sweeping a playhead across
+  the piano-roll and lighting up each chord card as it sounds (stops on spin,
+  re-spin, key change, Escape, or a second click). *Apply* now writes the
+  progression to Live: an output-target picker chooses Replace clip / New clip /
+  New track, and the created clip is sized to the progression and stamped with a
+  key + roman-numeral name (e.g. "Am · i–iv–v–i").
 - `npm run preview` assembles the real dialog with a sample context and opens it
   in a browser — full wheel/spin/generate iteration without launching Live.
 

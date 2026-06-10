@@ -18,5 +18,20 @@ Release from them.
 - Pure circle-of-fifths core (P1): `fifths.ts` (wheel geometry, neighbourhoods,
   `keyToScale` bridge to the generator) and `spin.ts` (seeded, minor-weighted
   deterministic landing), both unit-tested.
+- Interactive SVG wheel (P2): 12 major + 12 relative-minor wedges with radial
+  labels, chrome rim pegs, a top flapper + two-sided "click" chevrons, and a
+  SPIN hub. Click any wedge to select its key; the tonic and its in-key
+  neighbourhood (IV / V / relative) light up while everything else dims, with
+  the tonic emphasised by a bright outline, brightness lift, and a glow halo.
+  Five-theme switcher (Midnight / Twilight / Noir / Witchlight / Scarlet,
+  persisted) and an animated WebGL nebula background (drifting colour clouds +
+  a parallax, twinkling star field).
+- Spin & generate (P3): the SPIN hub (or Space/Enter) eases the wheel to a
+  seeded, minor-weighted landing, then auto-generates a mood-biased diatonic
+  progression in that key — shown in a chord strip (roman numerals + chord
+  names) and a live canvas piano-roll preview. Per-chord lock; *Re-spin*
+  reshuffles only the unlocked chords to in-key alternatives.
+- `npm run preview` assembles the real dialog with a sample context and opens it
+  in a browser — full wheel/spin/generate iteration without launching Live.
 
 [Unreleased]: https://github.com/ecarter/ableton-spin-wheel-of-fifths/commits/main

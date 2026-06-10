@@ -62,7 +62,9 @@ const seedForKey = (k: Key): number => ((k.pc << 1) | (k.mode === "minor" ? 1 : 
 // the menu swatch; `tint`/`tintAmt` recolour the nebula background toward the
 // accent so it matches the rest of the UI.
 const THEMES = [
-  { id: "vortex", color: "#7700ff", tint: [0.62, 0.2, 0.98], tintAmt: 0.45 },
+  // Vortex (default) leaves the nebula UNtinted (amt 0) so it keeps the original
+  // rich multi-colour palette; its accent is already purple/magenta.
+  { id: "vortex", color: "#7700ff", tint: [0.62, 0.2, 0.98], tintAmt: 0 },
   { id: "pulsar", color: "#3a7bd5", tint: [0.25, 0.52, 0.92], tintAmt: 0.62 },
   { id: "eclipse", color: "#9aa0a6", tint: [0.72, 0.74, 0.8], tintAmt: 0.8 },
   { id: "aurora", color: "#1fd17a", tint: [0.16, 0.86, 0.52], tintAmt: 0.6 },

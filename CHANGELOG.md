@@ -38,6 +38,13 @@ Release from them.
   progression to Live: an output-target picker chooses Replace clip / New clip /
   New track, and the created clip is sized to the progression and stamped with a
   key + roman-numeral name (e.g. "Am · i–iv–v–i").
+- Spin feel polish: gentler eased launch + settle (ease-in/out, slightly longer);
+  a particle layer (`spinfx.ts`) whose dots spiral into the wheel centre as it
+  winds up, swirl/orbit there for a beat, then spiral back out on the landing,
+  over a gentle nebula zoom; blinking "click" chevrons that chase toward the
+  flapper (and speed up mid-spin); and a peg-ratchet click that ticks as each rim
+  peg passes the flapper, thinning out as the wheel slows. The particle layer is
+  shadow-free (cheap additive glow) and DPR-capped to stay smooth.
 - `npm run preview` assembles the real dialog with a sample context and opens it
   in a browser — full wheel/spin/generate iteration without launching Live.
 

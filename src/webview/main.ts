@@ -17,7 +17,8 @@
 // Still to come: full click-to-build (P5).
 import { BEATS_PER_BAR, type Note, type Scale } from "../rhythm.js";
 import { keyName, keyToScale, progressionLabel, romanNumeral, type Key } from "../fifths.js";
-import { startNebula } from "./nebula.js";
+import { startNebula, type Nebula } from "./nebula.js";
+import { startSpinFx, type SpinFx } from "./spinfx.js";
 import { buildWheel } from "./wheel.js";
 import { landedKey, landedAsKey } from "../spin.js";
 import { generateChords, reshuffleUnlocked, slotsToNotes, type GeneratedProgression } from "../generator.js";
@@ -216,26 +217,89 @@ function selectKey(key: Key, seed: number): void {
 }
 
 // --- Spin animation ---------------------------------------------------------
-const easeOutQuart = (t: number): number => 1 - Math.pow(1 - t, 4);
+const SPIN_SLOWDOWN = 1.25; // stretch the eased spin so start + stop feel gentler
+const PEG_STEP = 15; // degrees between rim pegs (24 pegs) — one tick per crossing
+// The nebula keeps only a GENTLE field zoom (the discrete spinfx particles carry
+// the "sucked in" motion); these are intentionally small.
+const SUCK = 0.22; // peak inward star-warp while winding up
+const EXPLODE = 0.3; // peak outward burst on the landing
+
+// Eased spin with a gentle launch AND a long settle (both endpoints have ~zero
+// velocity): a cubic ease-in crossfaded into a quart ease-out. Slower at both
+// ends than a bare easeOut, which started at full speed.
+function easeSpin(t: number): number {
+  const easeIn = t * t * t;
+  const easeOut = 1 - Math.pow(1 - t, 4);
+  const w = t * t * (3 - 2 * t); // smoothstep: ease-in early, ease-out late
+  return easeIn * (1 - w) + easeOut * w;
+}
+
+// Star-vortex envelope over spin progress: drawn toward the wheel centre as it
+// winds up (positive = suck in), bursting outward on the landing (negative),
+// relaxed to rest by the end. Smoothstep-interpolated keyframes.
+function spinWarp(t: number): number {
+  const kf: [number, number][] = [
+    [0, 0],
+    [0.5, SUCK],
+    [0.78, SUCK],
+    [0.92, -EXPLODE],
+    [1, 0],
+  ];
+  for (let i = 1; i < kf.length; i++) {
+    const [t1, v1] = kf[i]!;
+    if (t <= t1) {
+      const [t0, v0] = kf[i - 1]!;
+      const u = t1 === t0 ? 1 : (t - t0) / (t1 - t0);
+      return v0 + (v1 - v0) * (u * u * (3 - 2 * u));
+    }
+  }
+  return 0;
+}
 
 function spin(): void {
   if (spinning) return;
   stopAudition(); // don't leave a preview sounding while the wheel turns
   spinning = true;
+  wheel.el.classList.add("spinning"); // speed up the chevron blink
   const seed = randSeed();
   const res = landedKey(seed, { minorBias: 0.78 });
   const from = curRot;
   const to = curRot + res.finalAngle;
+  const durationMs = res.durationMs * SPIN_SLOWDOWN;
   const startedAt = performance.now();
+  let lastPeg = Math.floor(from / PEG_STEP);
+  let prevRot = from;
+
+  // Fire the gravity particles, converging on the wheel's screen centre.
+  const box = wheel.el.getBoundingClientRect();
+  spinfx.burst(box.left + box.width / 2, box.top + box.height / 2, durationMs);
 
   const step = (now: number): void => {
-    const t = Math.min(1, (now - startedAt) / res.durationMs);
-    wheel.setRotation(from + (to - from) * easeOutQuart(t));
+    const t = Math.min(1, (now - startedAt) / durationMs);
+    const rot = from + (to - from) * easeSpin(t);
+    wheel.setRotation(rot);
+
+    // Ratchet: tick once each time a peg crosses the flapper. The rate falls
+    // with the wheel's deceleration — the wheel-of-fortune slowing-tick.
+    const peg = Math.floor(rot / PEG_STEP);
+    if (peg > lastPeg) {
+      lastPeg = peg;
+      if (t < 0.995) playPegClick();
+    }
+
+    // Gentle background zoom only (the spinfx particles carry the real motion):
+    // a light field warp with a touch of swirl tracking the wheel's speed.
+    const swirl = (rot - prevRot) * 0.006;
+    prevRot = rot;
+    nebula.setWarp(spinWarp(t), swirl);
+
     if (t < 1) {
       requestAnimationFrame(step);
     } else {
       curRot = to;
       spinning = false;
+      wheel.el.classList.remove("spinning");
+      nebula.setWarp(0, 0);
       selectKey(landedAsKey(res), seed); // same seed ⇒ audition === apply (P4)
     }
   };
@@ -255,6 +319,44 @@ let auditionSpb = 0.5; // seconds per beat
 let auditionRaf: number | null = null;
 let playheadBeat: number | null = null;
 const midiToFreq = (p: number): number => 440 * Math.pow(2, (p - 69) / 12);
+
+/** Lazily create (and reuse) the shared AudioContext for audition + peg clicks. */
+function getAudioCtx(): AudioContext | null {
+  if (audioCtx) return audioCtx;
+  const AC = window as unknown as {
+    AudioContext?: typeof AudioContext;
+    webkitAudioContext?: typeof AudioContext;
+  };
+  const Ctor = AC.AudioContext ?? AC.webkitAudioContext;
+  if (!Ctor) return null;
+  audioCtx = new Ctor();
+  return audioCtx;
+}
+
+// A short tonal "tok" — the flapper arm clicking off a peg. A triangle blip with
+// a fast pitch drop and an exponential gain envelope (no hard onset, so it never
+// pops/crackles). De-duped to ~45/s so rapid peg crossings at peak speed don't
+// pile into a glitchy buzz; the ratchet thins out naturally as the wheel slows.
+let lastClickAt = 0;
+function playPegClick(): void {
+  const ac = getAudioCtx();
+  if (!ac) return;
+  void ac.resume?.();
+  const t = ac.currentTime;
+  if (t - lastClickAt < 0.022) return; // collapse overlapping crossings
+  lastClickAt = t;
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(2300 + Math.random() * 300, t);
+  o.frequency.exponentialRampToValueAtTime(820, t + 0.018);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.16, t + 0.002); // soft attack, no click-pop
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(ac.destination);
+  o.start(t);
+  o.stop(t + 0.06);
+}
 
 function setAuditionUI(on: boolean): void {
   auditioning = on;
@@ -360,14 +462,8 @@ function toggleAudition(): void {
   if (spinning || !state) return;
   const notes = slotsToNotes(state.prog, state.scale);
   if (!notes.length) return;
-  const AC = window as unknown as {
-    AudioContext?: typeof AudioContext;
-    webkitAudioContext?: typeof AudioContext;
-  };
-  const Ctor = AC.AudioContext ?? AC.webkitAudioContext;
-  if (!Ctor) return;
-  if (!audioCtx) audioCtx = new Ctor();
-  const ac = audioCtx;
+  const ac = getAudioCtx();
+  if (!ac) return;
   void ac.resume?.();
   const spb = 60 / (ctx.tempo && ctx.tempo > 0 ? ctx.tempo : 120);
   const t0 = ac.currentTime + 0.06;
@@ -404,7 +500,8 @@ function apply(): void {
   const notes = slotsToNotes(state.prog, state.scale);
   if (!notes.length) return; // host also backstops empty notes
   stopAudition();
-  stopNebula();
+  nebula.stop();
+  spinfx.stop();
   sendClose({
     notes,
     target: outputTarget(),
@@ -415,7 +512,9 @@ function apply(): void {
 
 // --- Wiring -----------------------------------------------------------------
 const canvas = document.getElementById("nebula") as HTMLCanvasElement | null;
-const stopNebula = canvas ? startNebula(canvas) : () => {};
+const nebula: Nebula = canvas ? startNebula(canvas) : { stop() {}, setWarp() {} };
+const fxCanvas = document.getElementById("spinfx") as HTMLCanvasElement | null;
+const spinfx: SpinFx = fxCanvas ? startSpinFx(fxCanvas) : { burst() {}, stop() {} };
 
 buildThemeSwitcher();
 
@@ -442,7 +541,8 @@ document.getElementById("apply")?.addEventListener("click", apply);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     stopAudition();
-    stopNebula();
+    nebula.stop();
+    spinfx.stop();
     sendClose(null);
     return;
   }

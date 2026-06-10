@@ -19,6 +19,8 @@
 
     #nebula { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; background: #06090c; }
     #app { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; }
+    /* Spin particle overlay — above the wheel, never intercepts clicks. */
+    #spinfx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; display: block; pointer-events: none; }
 
     header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
     #title { font-size: 16px; font-weight: 700; background: linear-gradient(90deg, var(--c-a), var(--c-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -50,7 +52,11 @@
     .peg { }
     .flapper { fill: #f2a93a; stroke: #ffefc2; stroke-width: 1.5; }
     .flapper-pivot { fill: #ffd479; stroke: #ffefc2; stroke-width: 1.5; }
-    .chevron { fill: none; stroke: #ffe08c; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    /* The "click" chevrons blink in a chase toward the flapper (per-chevron
+       animation-delay set in wheel.ts); a spin speeds the blink right up. */
+    @keyframes chevronBlink { 0%, 100% { opacity: .12; } 45% { opacity: 1; } }
+    .chevron { fill: none; stroke: #ffe08c; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; animation: chevronBlink 1.15s ease-in-out infinite; }
+    .wheel.spinning .chevron { animation-duration: .32s; stroke: #fff2c0; }
     .hub { cursor: pointer; }
     .hub-disc { fill: #f2992e; stroke: #ffefc2; stroke-width: 1.5; }
     .hub-title { fill: #2a1c00; font-size: 34px; font-weight: 800; letter-spacing: 1px; }
@@ -83,6 +89,7 @@
 </head>
 <body>
   <canvas id="nebula"></canvas>
+  <canvas id="spinfx"></canvas>
   <div id="app">
     <header>
       <div id="title">Spin the Wheel of Fifths</div>

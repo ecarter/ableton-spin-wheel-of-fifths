@@ -189,10 +189,13 @@ export function buildWheel(
   for (let s = 0; s < 3; s++) {
     const off = 52 + s * 34;
     const op = String(0.85 - s * 0.27);
+    // Blink chase travels outer → inner (toward the flapper): the outermost
+    // chevron (s=2) fires first, so the wave reads as motion into the pointer.
+    const delay = `${((2 - s) * 0.12).toFixed(2)}s`;
     // right side points left toward the flapper, left side mirrors it
     svg.append(
-      el("polyline", { points: `${tipX + off + 6},${flapTipY - 30} ${tipX + off},${flapTipY - 22} ${tipX + off + 6},${flapTipY - 14}`, class: "chevron", opacity: op }),
-      el("polyline", { points: `${tipX - off - 6},${flapTipY - 30} ${tipX - off},${flapTipY - 22} ${tipX - off - 6},${flapTipY - 14}`, class: "chevron", opacity: op }),
+      el("polyline", { points: `${tipX + off + 6},${flapTipY - 30} ${tipX + off},${flapTipY - 22} ${tipX + off + 6},${flapTipY - 14}`, class: "chevron", opacity: op, style: `animation-delay:${delay}` }),
+      el("polyline", { points: `${tipX - off - 6},${flapTipY - 30} ${tipX - off},${flapTipY - 22} ${tipX - off - 6},${flapTipY - 14}`, class: "chevron", opacity: op, style: `animation-delay:${delay}` }),
     );
   }
 

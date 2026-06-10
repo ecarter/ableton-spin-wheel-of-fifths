@@ -20,6 +20,11 @@ precision highp float;
 
 uniform vec2 u_resolution;
 uniform float u_time;
+// Spin vortex (runtime-only; 0 at rest = the design/nebula.glsl look). u_warp > 0
+// draws the stars toward the wheel centre (suck in), < 0 bursts them out; u_swirl
+// twists them around the centre so they streak with the wheel.
+uniform float u_warp;
+uniform float u_swirl;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -104,10 +109,17 @@ void main() {
   float cd = gdist(uv, vec2(0.5, 0.575), aspect);
   col *= mix(0.34, 1.0, smoothstep(0.10, 0.60, cd));
 
+  // Warp the star sampling coords around the wheel centre: scale pulls them in
+  // (u_warp>0) or out (u_warp<0), rotation swirls them with the spin.
   float stars = 0.0;
-  stars += starLayer(gl_FragCoord.xy, 5.0, 0.972, vec2(u_time * 2.4, u_time * 1.1), u_time);
-  stars += 0.7 * starLayer(gl_FragCoord.xy, 7.0, 0.965, vec2(-u_time * 1.3, u_time * 0.6), u_time);
-  col += vec3(stars) * vec3(0.90, 0.92, 1.0);
+  vec2 ctrPx = u_resolution * vec2(0.5, 0.575);
+  vec2 dpx = gl_FragCoord.xy - ctrPx;
+  float cs = cos(u_swirl), sn = sin(u_swirl);
+  dpx = mat2(cs, -sn, sn, cs) * dpx * (1.0 + u_warp);
+  vec2 wfrag = ctrPx + dpx;
+  stars += starLayer(wfrag, 5.0, 0.972, vec2(u_time * 2.4, u_time * 1.1), u_time);
+  stars += 0.7 * starLayer(wfrag, 7.0, 0.965, vec2(-u_time * 1.3, u_time * 0.6), u_time);
+  col += vec3(stars) * vec3(0.90, 0.92, 1.0) * (1.0 + 0.8 * abs(u_warp));
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -128,28 +140,38 @@ function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLSha
   return sh;
 }
 
+export interface Nebula {
+  /** Cancel the RAF loop and free GL resources — call on dialog teardown. */
+  stop(): void;
+  /** Drive the spin vortex: radial `w` (>0 in, <0 out) + swirl `s` (radians). */
+  setWarp(w: number, s: number): void;
+}
+
+/** A no-op nebula for when WebGL is unavailable (the dark CSS fill shows). */
+const NOOP_NEBULA: Nebula = { stop() {}, setWarp() {} };
+
 /**
  * Start the animated nebula on `canvas`, sizing it to its client box (capped at
- * devicePixelRatio 2). Returns a stop() that cancels the RAF loop and frees GL
- * resources — call it on dialog teardown.
+ * devicePixelRatio 2). Returns a {@link Nebula} handle; degrades to a no-op (the
+ * dark canvas background) if WebGL or shader setup is unavailable.
  */
-export function startNebula(canvas: HTMLCanvasElement): () => void {
+export function startNebula(canvas: HTMLCanvasElement): Nebula {
   const ctx = canvas.getContext("webgl", { antialias: false, alpha: false });
-  if (!ctx) return () => {};
+  if (!ctx) return NOOP_NEBULA;
   const gl: WebGLRenderingContext = ctx;
 
   const vs = compile(gl, gl.VERTEX_SHADER, VERT);
   const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
-  if (!vs || !fs) return () => {};
+  if (!vs || !fs) return NOOP_NEBULA;
 
   const prog = gl.createProgram();
-  if (!prog) return () => {};
+  if (!prog) return NOOP_NEBULA;
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
     console.error("nebula link:", gl.getProgramInfoLog(prog));
-    return () => {};
+    return NOOP_NEBULA;
   }
 
   const buf = gl.createBuffer();
@@ -159,6 +181,12 @@ export function startNebula(canvas: HTMLCanvasElement): () => void {
   const aPos = gl.getAttribLocation(prog, "a_pos");
   const uRes = gl.getUniformLocation(prog, "u_resolution");
   const uTime = gl.getUniformLocation(prog, "u_time");
+  const uWarp = gl.getUniformLocation(prog, "u_warp");
+  const uSwirl = gl.getUniformLocation(prog, "u_swirl");
+
+  // Spin vortex, driven from main.ts each spin frame (0/0 = at rest).
+  let warp = 0;
+  let swirl = 0;
 
   function resize(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -186,18 +214,27 @@ export function startNebula(canvas: HTMLCanvasElement): () => void {
     gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(uRes, canvas.width, canvas.height);
     gl.uniform1f(uTime, (now - start) / 1000);
+    gl.uniform1f(uWarp, warp);
+    gl.uniform1f(uSwirl, swirl);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
 
-  return () => {
-    stopped = true;
-    cancelAnimationFrame(raf);
-    window.removeEventListener("resize", resize);
-    gl.deleteBuffer(buf);
-    gl.deleteProgram(prog);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
+  return {
+    stop() {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      gl.deleteBuffer(buf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    },
+    /** Drive the spin vortex: radial `w` (>0 in, <0 out) + swirl `s` (radians). */
+    setWarp(w: number, s: number) {
+      warp = w;
+      swirl = s;
+    },
   };
 }

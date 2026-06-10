@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  appendChord,
   chordAlternatives,
+  degreeForPc,
   diatonicChord,
   generateChords,
   generateProgression,
   invert,
   preserveLocked,
+  relayout,
+  removeSlot,
   reshuffleUnlocked,
   slotPitches,
   slotsToNotes,
@@ -219,5 +223,78 @@ describe("locking + variations", () => {
     // every chosen degree is one of that slot's in-key alternatives
     a.slots.forEach((s, i) => expect(prog.slots[i]!.alternatives).toContain(s.degree));
     expect(slotsToNotes(a, aMinor).every((n) => snapToScale(n.pitch, aMinor) === n.pitch)).toBe(true);
+  });
+});
+
+describe("degreeForPc (click-to-build mapping)", () => {
+  // A natural minor: A(9)=0 B(11)=1 C(0)=2 D(2)=3 E(4)=4 F(5)=5 G(7)=6.
+  it("maps each diatonic pitch-class to its scale degree", () => {
+    expect(degreeForPc(aMinor, 9)).toBe(0); // A  → i
+    expect(degreeForPc(aMinor, 11)).toBe(1); // B  → ii°
+    expect(degreeForPc(aMinor, 0)).toBe(2); // C  → III
+    expect(degreeForPc(aMinor, 2)).toBe(3); // D  → iv
+    expect(degreeForPc(aMinor, 4)).toBe(4); // E  → v
+    expect(degreeForPc(aMinor, 5)).toBe(5); // F  → VI
+    expect(degreeForPc(aMinor, 7)).toBe(6); // G  → VII
+  });
+
+  it("snaps a chromatic pitch-class to the nearest diatonic degree", () => {
+    expect(degreeForPc(aMinor, 1)).toBe(2); // C#/Db — one semitone from C (deg 2)
+    expect(degreeForPc(aMinor, 6)).toBe(5); // F#/Gb — one semitone from F (deg 5)
+    // G#/Ab is equidistant from G (deg 6) and A (deg 0); ties take the lower degree.
+    expect(degreeForPc(aMinor, 8)).toBe(0);
+  });
+
+  it("normalises out-of-range pitch-classes", () => {
+    expect(degreeForPc(aMinor, 9 + 12)).toBe(0);
+    expect(degreeForPc(aMinor, 0 - 12)).toBe(2);
+  });
+});
+
+describe("appendChord / removeSlot / relayout (build-mode edits)", () => {
+  const base = { scale: aMinor, beatsPerBar: 4, mood: "dark" as const };
+
+  it("appends a one-bar chord after the last slot with in-key alternatives", () => {
+    const start: GeneratedProgression = { slots: [], size: 3, octave: 4 };
+    const one = appendChord(start, 3, 4); // iv
+    expect(one.slots).toHaveLength(1);
+    expect(one.slots[0]).toMatchObject({ degree: 3, start: 0, span: 4, velocity: 96 });
+    expect(one.slots[0]!.alternatives).toEqual(chordAlternatives(3));
+    const two = appendChord(one, 4, 4); // v, right after iv
+    expect(two.slots[1]).toMatchObject({ degree: 4, start: 4, span: 4 });
+    expect(start.slots).toHaveLength(0); // pure: original untouched
+  });
+
+  it("normalises the appended degree into 0..6", () => {
+    const start: GeneratedProgression = { slots: [], size: 3, octave: 4 };
+    expect(appendChord(start, 7, 4).slots[0]!.degree).toBe(0);
+    expect(appendChord(start, -1, 4).slots[0]!.degree).toBe(6);
+  });
+
+  it("appends after the real end even when the last slot is wider than a bar", () => {
+    const prog: GeneratedProgression = {
+      slots: [{ degree: 0, start: 0, span: 8, velocity: 96, alternatives: [0] }],
+      size: 3,
+      octave: 4,
+    };
+    expect(appendChord(prog, 3, 4).slots[1]!.start).toBe(8);
+  });
+
+  it("removeSlot drops the indexed slot and is a no-op out of range", () => {
+    const prog = generateChords({ ...base, bars: 4, seed: 1 });
+    const without1 = removeSlot(prog, 1);
+    expect(without1.slots).toHaveLength(3);
+    expect(without1.slots.map((s) => s.degree)).toEqual(
+      [prog.slots[0], prog.slots[2], prog.slots[3]].map((s) => s!.degree),
+    );
+    expect(removeSlot(prog, 99)).toBe(prog);
+    expect(removeSlot(prog, -1)).toBe(prog);
+  });
+
+  it("relayout closes timeline gaps, preserving each span", () => {
+    const prog = generateChords({ ...base, bars: 4, seed: 1 });
+    const tiled = relayout(removeSlot(prog, 1), 4);
+    expect(tiled.slots.map((s) => s.start)).toEqual([0, 4, 8]); // contiguous, no hole
+    expect(tiled.slots.every((s) => s.span === 4)).toBe(true);
   });
 });

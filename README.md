@@ -21,9 +21,11 @@ its pure musical core.
 > click-to-select with in-key highlighting, the seeded spin animation,
 > mood-biased generation, the chord strip + piano-roll, per-chord locks, the
 > 5-theme switcher, and the animated nebula background, plus a WebAudio audition
-> (synth preview with a swept playhead and per-chord highlight) and the
+> (synth preview with a swept playhead and per-chord highlight), the
 > Apply-to-Live path (Replace clip / New clip / New track, with a key-stamped
-> clip name). Remaining: an in-Live pass in Live 12 Beta and full click-to-build.
+> clip name), and a *Build* mode that turns the wheel into a chord palette to
+> hand-assemble a progression (click wedges to append diatonic chords, ✕ to
+> remove, Clear to start over). Remaining: an in-Live pass in Live 12 Beta.
 
 ## Development
 

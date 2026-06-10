@@ -330,3 +330,74 @@ export function reshuffleUnlocked(prog: GeneratedProgression, seed: number): Gen
   });
   return { ...prog, slots };
 }
+
+// --- Click-to-build (P5): hand-assemble a progression by clicking wheel wedges -
+
+/**
+ * The scale degree (0–6) whose pitch-class matches `pc`, so a clicked wheel wedge
+ * maps to a chord that's diatonic to the current key. A chromatic pc (one not in
+ * the scale) snaps to the nearest degree by circular semitone distance, ties going
+ * to the lower degree — every click yields an in-key chord. Pure.
+ */
+export function degreeForPc(scale: Scale, pc: number): number {
+  const target = ((pc % 12) + 12) % 12;
+  let bestDeg = 0;
+  let bestDist = Infinity;
+  for (let d = 0; d < scale.intervals.length; d++) {
+    const dpc = ((((scale.root + scale.intervals[d]!) % 12) + 12) % 12);
+    if (dpc === target) return d;
+    const dist = Math.min((dpc - target + 12) % 12, (target - dpc + 12) % 12);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestDeg = d;
+    }
+  }
+  return bestDeg;
+}
+
+/**
+ * Append a chord on scale degree `degree` to the end of a progression, occupying
+ * one bar right after the last slot (contiguous regardless of the existing
+ * layout). Default velocity 96; its in-key alternatives are filled in so the new
+ * card cycles like a generated one. Pure — returns a new progression.
+ */
+export function appendChord(
+  prog: GeneratedProgression,
+  degree: number,
+  beatsPerBar = 4,
+): GeneratedProgression {
+  const bpb = beatsPerBar > 0 ? beatsPerBar : 4;
+  const last = prog.slots[prog.slots.length - 1];
+  const start = last ? last.start + last.span : 0;
+  const slot: ChordSlot = {
+    degree: ((degree % 7) + 7) % 7,
+    start,
+    span: bpb,
+    velocity: 96,
+    alternatives: chordAlternatives(degree),
+  };
+  return { ...prog, slots: [...prog.slots, slot] };
+}
+
+/** Remove the slot at `index` (out-of-range index = no-op). Pure. */
+export function removeSlot(prog: GeneratedProgression, index: number): GeneratedProgression {
+  if (index < 0 || index >= prog.slots.length) return prog;
+  return { ...prog, slots: prog.slots.filter((_, i) => i !== index) };
+}
+
+/**
+ * Re-tile slots so they play back-to-back from beat 0 with no gaps, preserving
+ * each slot's own span (used after a removal punches a hole in the timeline).
+ * Pure.
+ */
+export function relayout(prog: GeneratedProgression, beatsPerBar = 4): GeneratedProgression {
+  const bpb = beatsPerBar > 0 ? beatsPerBar : 4;
+  let t = 0;
+  const slots = prog.slots.map((s) => {
+    const span = s.span > 0 ? s.span : bpb;
+    const r = { ...s, start: t, span };
+    t += span;
+    return r;
+  });
+  return { ...prog, slots };
+}

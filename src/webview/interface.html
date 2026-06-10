@@ -88,6 +88,12 @@
        appearance:none + a custom caret (data-URL chevron) keeps it on-theme. */
     .sel { appearance: none; -webkit-appearance: none; padding: 10px 32px 10px 14px; border-radius: 10px; border: 1px solid var(--c-cardline); background-color: #ffffff0d; color: var(--c-text); font: inherit; font-weight: 600; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b3aacb' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
     .sel option { color: #111; }
+    /* Build mode: the wheel becomes a chord palette — clicking a wedge appends
+       a diatonic chord instead of picking a key. The toggle lights with the
+       accent like Audition; Clear + the per-card remove ✕ only show while on. */
+    #build.active { border-color: transparent; color: #fff; background: linear-gradient(120deg, var(--c-a), var(--c-b)); }
+    #clear[hidden] { display: none; }
+    .cards-hint { align-self: center; padding: 0 6px; color: var(--c-dim); font-size: 12px; font-style: italic; }
     #cards { display: flex; gap: 12px; }
     .card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 74px; height: 72px; border-radius: 12px; background: var(--c-card); border: 1px solid var(--c-cardline); }
     .card.locked { background: #ffffff10; border-color: var(--c-glow); box-shadow: 0 0 14px var(--c-glow); }
@@ -100,6 +106,10 @@
     .card .dots { display: flex; gap: 3px; }
     .card .dots i { width: 4px; height: 4px; border-radius: 50%; background: #ffffff88; }
     .card .lock { position: absolute; top: 7px; right: 7px; font-size: 10px; opacity: .8; }
+    /* Per-card remove ✕ (build mode only) — opposite corner to the lock. */
+    .card .remove { position: absolute; top: 4px; left: 4px; width: 17px; height: 17px; display: none; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 50%; background: #ffffff1a; color: var(--c-text); font-size: 11px; line-height: 1; cursor: pointer; }
+    .card .remove:hover { background: var(--c-b); color: #fff; }
+    body.building .card .remove { display: flex; }
   </style>
 </head>
 <body>
@@ -122,6 +132,8 @@
       <div class="grp">
         <button class="btn" id="respin">↺ Re-spin</button>
         <button class="btn" id="audition"><span id="audIcon">▶</span><span id="audLabel">Audition</span></button>
+        <button class="btn" id="build" aria-pressed="false" title="Click wheel wedges to add chords by hand">＋ Build</button>
+        <button class="btn" id="clear" hidden title="Remove all chords">✕ Clear</button>
       </div>
       <div id="cards"></div>
       <div class="grp">

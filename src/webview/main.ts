@@ -13,15 +13,26 @@
 //   - Apply posts slotsToNotes(state.prog, state.scale) back to the host with the
 //     chosen output target (replace / new clip / new track) + a key-stamped name;
 //     the host (extension.ts applyResult) writes them. Note ≡ NoteDescription.
-//
-// Still to come: full click-to-build (P5).
+//   - Build mode (P5) flips the wheel into a chord palette: clicking a wedge
+//     appends the diatonic chord nearest that wedge's root (degreeForPc → the
+//     current scale) instead of re-keying; cards gain a remove ✕, plus Clear to
+//     start from an empty strip. The key/scale stays anchored to the last spin.
 import { BEATS_PER_BAR, type Note, type Scale } from "../rhythm.js";
 import { keyName, keyToScale, progressionLabel, romanNumeral, type Key } from "../fifths.js";
 import { startNebula, type Nebula } from "./nebula.js";
 import { startSpinFx, type SpinFx } from "./spinfx.js";
 import { buildWheel } from "./wheel.js";
 import { landedKey, landedAsKey } from "../spin.js";
-import { generateChords, reshuffleUnlocked, slotsToNotes, type GeneratedProgression } from "../generator.js";
+import {
+  appendChord,
+  degreeForPc,
+  generateChords,
+  relayout,
+  removeSlot,
+  reshuffleUnlocked,
+  slotsToNotes,
+  type GeneratedProgression,
+} from "../generator.js";
 
 interface Ctx {
   notes: Note[];
@@ -159,6 +170,7 @@ interface State {
 let state: State | null = null;
 let curRot = 0; // current rotor rotation (clockwise degrees)
 let spinning = false;
+let building = false; // P5: wheel-as-chord-palette mode (clicks append, not re-key)
 
 function updateKeyPill(key: Key): void {
   // Bare note name + word, so a minor key reads "A minor" (not "Am minor").
@@ -179,6 +191,14 @@ function renderStrip(): void {
   const cards = document.getElementById("cards");
   if (!cards || !state) return;
   const { prog, scale, key } = state;
+  // Empty strip while building: prompt instead of a blank gap.
+  if (building && prog.slots.length === 0) {
+    const hint = document.createElement("div");
+    hint.className = "cards-hint";
+    hint.textContent = "Click wedges to add chords";
+    cards.replaceChildren(hint);
+    return;
+  }
   cards.replaceChildren(
     ...prog.slots.map((slot, i) => {
       const card = document.createElement("div");
@@ -195,11 +215,22 @@ function renderStrip(): void {
       const lock = document.createElement("div");
       lock.className = "lock";
       lock.textContent = slot.locked ? "🔒" : "🔓";
+      // Remove ✕ — CSS only shows it in build mode; stop the click from also
+      // toggling the card's lock.
+      const remove = document.createElement("button");
+      remove.className = "remove";
+      remove.type = "button";
+      remove.textContent = "✕";
+      remove.title = "Remove chord";
+      remove.addEventListener("click", (e) => {
+        e.stopPropagation();
+        removeSlotAt(i);
+      });
       card.addEventListener("click", () => {
         slot.locked = !slot.locked;
         renderStrip();
       });
-      card.append(rn, name, dots, lock);
+      card.append(rn, name, dots, lock, remove);
       card.dataset.i = String(i);
       return card;
     }),
@@ -261,6 +292,50 @@ function selectKey(key: Key, seed: number): void {
   state = { key, scale, prog };
   wheel.setSelected(key);
   updateKeyPill(key);
+  renderStrip();
+  drawRoll();
+}
+
+// --- Build mode (P5): hand-assemble a progression from wheel clicks -----------
+/** Flip build mode on/off, syncing the toggle, Clear button, and body class. */
+function setBuilding(on: boolean): void {
+  building = on;
+  document.body.classList.toggle("building", on);
+  const btn = document.getElementById("build");
+  btn?.classList.toggle("active", on);
+  btn?.setAttribute("aria-pressed", String(on));
+  const clear = document.getElementById("clear");
+  if (clear) (clear as HTMLButtonElement).hidden = !on;
+  renderStrip(); // show/hide the empty-state hint
+}
+
+/** Append the chord under a clicked wedge, snapped diatonic to the current key. */
+function appendFromKey(key: Key): void {
+  if (!state) return;
+  stopAudition(); // the staged chords are about to change
+  const degree = degreeForPc(state.scale, key.pc);
+  state = { ...state, prog: appendChord(state.prog, degree, beatsPerBar) };
+  // Clicking a wedge runs the wheel's own setSelected first; keep the halo +
+  // highlight anchored on the home key rather than wherever we just clicked.
+  wheel.setSelected(state.key);
+  renderStrip();
+  drawRoll();
+}
+
+/** Remove the chord card at `i` and close the gap it left in the timeline. */
+function removeSlotAt(i: number): void {
+  if (!state) return;
+  stopAudition();
+  state = { ...state, prog: relayout(removeSlot(state.prog, i), beatsPerBar) };
+  renderStrip();
+  drawRoll();
+}
+
+/** Empty the strip to build a progression from scratch. */
+function clearProg(): void {
+  if (!state) return;
+  stopAudition();
+  state = { ...state, prog: { ...state.prog, slots: [] } };
   renderStrip();
   drawRoll();
 }
@@ -569,7 +644,9 @@ buildThemeSwitcher();
 
 const wheel = buildWheel(
   (key) => {
-    if (!spinning) selectKey(key, seedForKey(key));
+    if (spinning) return;
+    if (building) appendFromKey(key);
+    else selectKey(key, seedForKey(key));
   },
   spin,
 );
@@ -586,6 +663,13 @@ document.getElementById("respin")?.addEventListener("click", () => {
   drawRoll();
 });
 document.getElementById("audition")?.addEventListener("click", toggleAudition);
+document.getElementById("build")?.addEventListener("click", () => {
+  if (spinning) return;
+  setBuilding(!building);
+});
+document.getElementById("clear")?.addEventListener("click", () => {
+  if (!spinning) clearProg();
+});
 document.getElementById("apply")?.addEventListener("click", apply);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {

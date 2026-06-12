@@ -1,0 +1,35 @@
+name: CI
+
+# Runs the SDK-free quality gates on every push/PR. The Ableton SDK + CLI are a
+# proprietary beta resolved from gitignored vendor/*.tgz and are declared as
+# optionalDependencies, so `npm ci` skips them here (it keeps Rollup's own
+# optional native binary, which vitest needs). The pure musical logic
+# (rhythm/generator) and the webview typecheck with no SDK; the host file
+# (src/extension.ts) and the .ablx build run locally via `npm run release`.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Typecheck + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install (SDK skipped — optional, not in CI)
+        run: npm ci
+      - name: Typecheck (SDK-free targets)
+        run: npm run typecheck:ci
+      - name: Unit tests
+        run: npm test

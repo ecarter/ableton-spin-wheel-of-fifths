@@ -1,5 +1,7 @@
 # Spin the Wheel of Fifths
 
+![The wheel dialog: a circle of fifths over a nebula, with a chord strip and piano-roll preview below](docs/screenshot.jpg)
+
 An interactive **circle-of-fifths** chord-progression generator for **Ableton
 Live 12**, built on the official [Extensions SDK](https://www.ableton.com/)
 (1.0.0-beta). Right-click a MIDI clip to open an animated wheel:

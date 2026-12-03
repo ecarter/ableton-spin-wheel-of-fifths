@@ -54,7 +54,7 @@ export type Density = "one" | "two"; // chords per bar
 export type ChordExtension = "none" | "add9" | "sus2" | "sus4";
 
 export const EXTENSION_LABELS: Record<ChordExtension, string> = {
-  none: "—",
+  none: "none",
   add9: "add9",
   sus2: "sus2",
   sus4: "sus4",

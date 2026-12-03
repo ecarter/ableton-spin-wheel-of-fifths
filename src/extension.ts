@@ -119,7 +119,7 @@ async function applyResult(
     const track = slot.parent;
     if (!(track instanceof Track)) throw new Error("clip slot has no track");
     const empty = track.clipSlots.find((s) => s.clip === null);
-    if (!empty) throw new Error("no empty clip slot on this track — free one and retry");
+    if (!empty) throw new Error("no empty clip slot on this track; free one and retry");
     dest = await empty.createMidiClip(length);
   }
   dest.notes = res.notes;
@@ -163,7 +163,7 @@ async function showError(context: ExtensionContext<"1.0.0">, err: unknown): Prom
 
 export function activate(activation: ActivationContext) {
   const context = initialize(activation, "1.0.0");
-  console.info(`[${ID}] activate() ran — registering actions`);
+  console.info(`[${ID}] activate() ran, registering actions`);
 
   // Spin the Wheel of Fifths via the modal webview.
   context.commands.registerCommand(`${ID}.spin`, (arg: unknown) => {

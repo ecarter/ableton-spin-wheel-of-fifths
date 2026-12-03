@@ -1,7 +1,7 @@
 {
   "name": "ableton-spin-wheel-of-fifths",
   "version": "0.1.0",
-  "description": "Spin the Wheel of Fifths — an interactive circle-of-fifths chord-progression generator for Ableton Live 12, built on the official Extensions SDK.",
+  "description": "Spin the Wheel of Fifths: an interactive circle-of-fifths chord-progression generator for Ableton Live 12, built on the official Extensions SDK.",
   "author": "E. T. Carter <hi@ecarter.me>",
   "license": "MIT",
   "repository": "github:ecarter/ableton-spin-wheel-of-fifths",

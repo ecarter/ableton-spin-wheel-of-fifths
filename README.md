@@ -6,10 +6,10 @@ An interactive **circle-of-fifths** chord-progression generator for **Ableton
 Live 12**, built on the official [Extensions SDK](https://www.ableton.com/)
 (1.0.0-beta). Right-click a MIDI clip to open an animated wheel:
 
-- **Spin for a progression** — hit *Spin*, watch the wheel ease to a landing
+- **Spin for a progression**: hit *Spin*, watch the wheel ease to a landing
   (minor-weighted, so A-minor and friends come up often), and get a mood-biased
   diatonic progression auto-generated in that key.
-- **Click-to-build** — tap wedges to set the key or append chords; geometric
+- **Click-to-build**: tap wedges to set the key or append chords; geometric
   proximity on the wheel *is* harmonic proximity (relative minor = vi, right
   neighbour = V, left = IV).
 
@@ -19,7 +19,7 @@ audition + Apply path. It's a sibling of
 its pure musical core.
 
 > **Status:** in development. The full spin → generate → audition → apply loop
-> is built and runs in a browser preview — wedges, radial labels, pegs/flapper,
+> is built and runs in a browser preview: wedges, radial labels, pegs/flapper,
 > click-to-select with in-key highlighting, the seeded spin animation,
 > mood-biased generation, the chord strip + piano-roll, per-chord locks, the
 > 5-theme switcher, and the animated nebula background, plus a WebAudio audition
@@ -32,7 +32,7 @@ its pure musical core.
 ## Development
 
 ```sh
-npm install        # SDK is optional — pure tests + typecheck run without it
+npm install        # SDK is optional; pure tests + typecheck run without it
 npm test           # vitest (pure modules)
 npm run typecheck:ci  # typecheck the SDK-free targets
 npm run preview    # open the dialog in a browser (no Live needed)
@@ -42,7 +42,7 @@ npm run preview    # open the dialog in a browser (no Live needed)
 
 The Ableton Extensions SDK + CLI are a proprietary beta and are **not**
 redistributed in this repo. They're declared as `optionalDependencies` resolved
-from `vendor/*.tgz` (gitignored), so `npm install` and CI succeed without them —
+from `vendor/*.tgz` (gitignored), so `npm install` and CI succeed without them;
 only building/packaging the `.ablx` needs them. Drop the two SDK tarballs into
 `vendor/` and re-run `npm install` to build locally.
 

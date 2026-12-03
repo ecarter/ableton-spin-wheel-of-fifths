@@ -23,15 +23,15 @@ Release from them.
   SPIN hub. Click any wedge to select its key; the tonic and its in-key
   neighbourhood (IV / V / relative) light up while everything else dims, with
   the tonic emphasised by a bright outline, brightness lift, and a glow halo.
-  A five-theme switcher — a single accent dot in the top-right opening a popout
-  list of cosmic themes (Vortex / Pulsar / Eclipse / Aurora / Supernova,
-  persisted) — that recolours the whole UI: title, pill, buttons, cards,
+  A five-theme switcher (a single accent dot in the top-right opening a popout
+  list of cosmic themes: Vortex, Pulsar, Eclipse, Aurora or Supernova;
+  persisted) that recolours the whole UI: title, pill, buttons, cards,
   selection glow, and the nebula background itself (tinted to the accent in the
   shader so it matches). Animated WebGL nebula background (drifting colour clouds
   + a parallax, twinkling star field).
 - Spin & generate (P3): the SPIN hub (or Space/Enter) eases the wheel to a
   seeded, minor-weighted landing, then auto-generates a mood-biased diatonic
-  progression in that key — shown in a chord strip (roman numerals + chord
+  progression in that key, shown in a chord strip (roman numerals + chord
   names) and a live canvas piano-roll preview. Per-chord lock; *Re-spin*
   reshuffles only the unlocked chords to in-key alternatives.
 - Audition & apply (P4): an *Audition* button previews the staged chords through
@@ -48,7 +48,7 @@ Release from them.
   flapper (and speed up mid-spin); and a peg-ratchet click that ticks as each rim
   peg passes the flapper, thinning out as the wheel slows. The particle layer is
   shadow-free (cheap additive glow) and DPR-capped to stay smooth.
-- Click-to-build (P5): a *Build* toggle turns the wheel into a chord palette —
+- Click-to-build (P5): a *Build* toggle turns the wheel into a chord palette:
   while it's on, clicking a wedge appends the diatonic chord nearest that wedge's
   root (chromatic clicks snap into the current key) instead of re-keying, so a
   progression can be assembled by hand. Each card gains a remove ✕ (only shown in
@@ -56,6 +56,6 @@ Release from them.
   stays anchored to the last spin. Per-chord lock, Audition, and Apply all work on
   a hand-built progression unchanged.
 - `npm run preview` assembles the real dialog with a sample context and opens it
-  in a browser — full wheel/spin/generate iteration without launching Live.
+  in a browser, for full wheel/spin/generate iteration without launching Live.
 
 [Unreleased]: https://github.com/ecarter/ableton-spin-wheel-of-fifths/commits/main
